@@ -1,0 +1,18 @@
+
+.MuiTabs-root{
+    position: "relative";
+    background-color: "none";
+    border-radius: "none";
+    min-height: "unset";
+    padding: "none";
+    box-shadow: "none";
+}
+
+.MuiTabs-indicator{
+    height: "100%";
+    border-radius:"none";
+    background-color: "none";
+    box-shadow: "none";
+    border: "none";
+}
+

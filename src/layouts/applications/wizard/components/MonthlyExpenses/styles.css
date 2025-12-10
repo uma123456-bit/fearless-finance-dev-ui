@@ -1,0 +1,93 @@
+.rag-red {
+  background-color: #cc222244;
+}
+.rag-green {
+  background-color: #33cc3344;
+}
+.rag-blue {
+  background-color: #2244cc44;
+}
+
+.rag-red-outer .rag-element {
+  background-color: #cc222244;
+}
+.rag-green-outer .rag-element {
+  background-color: #33cc3344;
+}
+.rag-blue-blue .rag-element {
+  background-color: #2244cc44;
+}
+
+.header-gray {
+    background-color: #f6f1f1c2;
+    justify-content: right !important;
+    
+}
+
+
+
+.ag-theme-material,
+.ag-theme-material-dark {
+    /* --ag-header-height: 30px; */
+    /* --ag-header-foreground-color: #f6f1f1c2; */
+    /* --ag-header-background-color: #ade6db; */
+    --ag-header-background-color: #cecece;
+    /* --ag-header-cell-hover-background-color: rgb(80, 40, 140);
+    --ag-header-cell-moving-background-color: rgb(80, 40, 140); */
+    --ag-header-column-separator-display: block;
+    --ag-header-column-separator-height: 100%;
+    --ag-header-column-separator-width: 1px;
+    --ag-header-column-separator-color: #e1e1e1c2;
+    --ag-root-wrapper: {}
+
+    /* --ag-header-column-resize-handle-display: block;
+    --ag-header-column-resize-handle-height: 25%;
+    --ag-header-column-resize-handle-width: 5px;
+    --ag-header-column-resize-handle-color: orange; */
+}
+
+.ag-theme-material,
+.ag-root-wrapper  {
+  border-radius: 2px;
+}
+
+
+.header-purple {
+    background-color: #b990e8;
+    color: #fff
+}
+
+
+.ag-theme-alpine .ag-header-cell {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.ag-right-header .ag-header-cell-label {
+   flex-direction: row-reverse;
+}
+
+.ag-center-header .ag-header-cell-label {
+  justify-content: center;
+}
+
+.ag-left-header .ag-header-cell-label {
+  flex-direction: row;
+}
+
+.ag-center-cell {
+  text-align: center;
+}
+
+.ag-right-cell {
+  text-align: right;
+}
+
+.ag-left-cell {
+  text-align: left;
+}
+/* Make Totals row bold */
+.bold-total {
+  font-weight: bold !important;
+  font-size: 16px;
+}
