@@ -1,6 +1,28 @@
 export const incomeTransformData = (scenarios) => {
   const incomeTableData = [];
-  const spouseIncomeTableData = [];
+   const spouseIncomeTableData = [
+    {
+      income: "Pretax Annual Salary",
+      default: "$0.00",
+      pay_before_tax_cents: "$0.00",
+      scenario1: "$0.00",
+      scenario2: "$0.00",
+    },
+    {
+      income: "Net Amount Per Pay Period",
+      default: "$0.00",
+      pay_after_tax_cents: "$0.00",
+      scenario1: "$0.00",
+      scenario2: "$0.00",
+    },
+    {
+      income: "Pay Periods Per Year",
+      default: "$0.00",
+      pay_after_tax_frequency: "$0.00",
+      scenario1: "$0.00",
+      scenario2: "$0.00",
+    },
+  ];
   const isMarried = false;
 
   if (scenarios?.length >= 0) {

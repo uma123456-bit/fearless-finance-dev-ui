@@ -196,7 +196,7 @@ function Income(props) {
             Let us know the source of your income.
           </MDTypography>
         </MDBox>
-        
+
 
         <MDBox pl={1} mb={4} display="flex" sx={{ display: "flex", justifyContent: "flex-end" }}>
           <MDButton onClick={handleAddScenario} color="dark" sx={{ ml: 1 }}>
@@ -246,9 +246,10 @@ function Income(props) {
           <Divider sx={{ my: 4 }} />
 
           <SpouseIncome
-            spouseData={spouseIncomeTableData?.rows ?? []}
+            spouseData={spouseIncomeTableData?.rows ?? spouseIncomeTableData}
             scenarioFields={scenarioFields}
           />
+
         </>
       )}
 
