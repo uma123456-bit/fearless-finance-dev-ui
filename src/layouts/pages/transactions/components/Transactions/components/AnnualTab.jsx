@@ -66,13 +66,10 @@ function AnnualTab() {
   const [transactionsMapped, setTransactionsMapped] = useState({ columns: [], rows: [] });
   const [selectedYear, setSelectedYear] = useState(dayjs().year());
 
-  const [authController, authDispatch] = useAuthenticationProvider();
+  const [authController, _] = useAuthenticationProvider();
   const { mutate: updateTransaction, isLoading: isUpdating } = useUpdateTransaction();
   const { mutate: addUserTransaction, isLoading: isAddingTransaction } = useCreateTransaction();
 
-  const handleDateChange = (newDate) => {
-    setSelectedYear(newDate.year());
-  };
 
   useEffect(() => {
     const getUserAnnualTransactions = async () => {
@@ -160,6 +157,28 @@ function AnnualTab() {
     printResult(res);
   }, []);
 
+  useEffect(() => {
+    const fetchTransactions = async () => {
+      if (!authController?.user?.id) return;
+
+      // Fetch all transactions (you can optionally fetch only year if API supports)
+      const allTransactions = await getUserTransactions(authController.user.id);
+
+      // Filter transactions where the transaction date year matches selectedYear
+      const filteredTransactions = allTransactions?.transactions?.filter((t) =>
+        dayjs(t.transaction_date).year() === selectedYear
+      );
+
+      // Map for AG Grid
+      setTransactionsMapped(
+        useTransactionsTable(filteredTransactions) ?? { columns: [], rows: [] }
+      );
+    };
+
+    fetchTransactions();
+  }, [authController?.user?.id, selectedYear]);
+
+
   return (
     <Card>
       <MDBox display="flex" justifyContent="center" alignItems="center" pt={3} px={2}>
@@ -168,34 +187,11 @@ function AnnualTab() {
             <DatePicker
               views={["year"]}
               label="Year"
-              slotProps={{
-                popper: {
-                  sx: {
-                    ".MuiPaper-root": {
-                      overflow: "hidden",
-                      borderRadius: "8px",
-                      boxShadow: boxShadows.tabsBoxShadow.indicator,
-                    },
-                  },
-                },
-                inputAdornment: {
-                  sx: {
-                    ".MuiPaper-root": { boxShadow: boxShadows.md },
-                  },
-                },
-              }}
-              defaultValue={dayjs()}
-              onAccept={handleDateChange}
-              renderInput={(params) => (
-                <MDInput
-                  {...params}
-                  helperText={null}
-                  sx={{
-                    ".MuiInputBase-input": { backgroundColor: "blue" },
-                  }}
-                />
-              )}
+              value={selectedYear ? dayjs().year(selectedYear) : dayjs()}
+              onChange={(newDate) => setSelectedYear(newDate.year())}
+              renderInput={(params) => <MDInput {...params} helperText={null} />}
             />
+
           </LocalizationProvider>
         </MDBox>
       </MDBox>
@@ -213,21 +209,18 @@ function AnnualTab() {
             <AgGridReact
               ref={gridRef}
               {...transactionsMapped.gridOptions}
-              onRowValueChanged={(params) => {
-                if (isPinnedRowDataCompleted(params)) {
-                  // save data
-                  gridRef.current.api.setGridOption("rowData", [
-                    ...transactionsMapped.rows,
-                    params.data,
-                  ]);
-                  //reset pinned row
-                  gridRef.current.api.setGridOption("pinnedTopRowData", [{}]);
-                }
-              }}
               rowData={transactionsMapped.rows}
               columnDefs={transactionsMapped.columns}
-              onRowDataUpdated={handleRowEdit}
+              defaultColDef={{
+                flex: 1,
+                editable: true,
+                resizable: true,
+                sortable: true,
+                filter: true,
+              }}
+              editType="fullRow"
             />
+
           )}
         </div>
       </MDBox>

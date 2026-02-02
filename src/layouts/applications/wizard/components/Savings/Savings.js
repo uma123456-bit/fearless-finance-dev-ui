@@ -3,411 +3,405 @@
 * Material Dashboard 2 PRO React - v2.2.1
 =========================================================
 */
+
+import { useCallback, useMemo, useState, useEffect } from "react";
+import PropTypes from "prop-types";
+import { AppBar, Divider, Grid, Icon, Tab, Tabs } from "@mui/material";
+import { AgGridReact } from "ag-grid-react";
+
 import MDBox from "components/MDBox";
 import MDTypography from "components/MDTypography";
-import TableCell from "layouts/pages/account/settings/components/TableCell";
-import FormField from "../FormField";
 import MDButton from "components/MDButton";
-import { AppBar, Autocomplete, Divider, Grid, Icon, Tab, Tabs } from "@mui/material";
-import { AgGridReact } from "ag-grid-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-
-import colors from "assets/theme/base/colors";
-import borders from "assets/theme/base/borders";
-import boxShadows from "assets/theme/base/boxShadows";
-import rgba from "assets/theme/functions/rgba";
-import MDInput from "components/MDInput";
-import AccountsTimeline from "./components/AccountsTimeline";
-import { currencyFormatter } from "helpers/currencyFormatter";
-
-import PropTypes from "prop-types";
-import { transFormSavingsData } from "./helpers/transformSavingsData";
-import { transformDebtData } from "./helpers/transformDebtData";
-import { useSharedDataContext } from "layouts/applications/kanban/providers/SharedDataProvider";
 import MDEditor from "components/MDEditor";
 
-/**
- * DebtTable.jsx
- *
- * - Fixed: onCellValueChanged handlers now update local state (rowData)
- * - Fixed: onCellValueChanged saves updated rowData into sharedData (so persistence across navigation)
- * - Pinned totals row remains functional
- *
- * Replace your existing file with this exact code.
- */
+import { currencyFormatter } from "helpers/currencyFormatter";
+import { useSharedDataContext } from "layouts/applications/kanban/providers/SharedDataProvider";
+import { transformAccountsData } from "./helpers/transformAccountsData";
+import { transFormSavingsData } from "./helpers/transformSavingsData";
+import { transformDebtData } from "./helpers/transformDebtData";
 
-function DebtTable(data) {
+/* -----------------------------------------------------
+   CONSTANTS
+----------------------------------------------------- */
+const ACCOUNT_TYPES = ["Asset", "Debt"];
+
+const ASSET_TYPES = [
+  "Cash Savings Account",
+  "Brokerage Account",
+  "Illiquid Investment",
+  "Main Residence Value",
+  "Collections",
+  "Qualified Retirement",
+  "Qualified College",
+  "Additional Properties",
+  "Annuities",
+  "Funds owed to you",
+  "Other Asset",
+];
+
+const DEBT_TYPES = [
+  "Student loans",
+  "Main Residence Mortgage",
+  "HELOC or Home Equity Loan",
+  "Car/Boat/RV loan",
+  "Credit Card REVOLVING balance",
+  "Additional Property Mortgage",
+  "Consumer Loan",
+  "Product Loan",
+  "Funds owed to a family member/friend",
+  "Other Debt",
+];
+
+
+/* -----------------------------------------------------
+   HELPERS
+----------------------------------------------------- */
+const parseAmount = (value) => {
+  const num = parseFloat(String(value ?? "").replace(/[^0-9.-]/g, ""));
+  return isNaN(num) ? 0 : num;
+};
+
+/* -----------------------------------------------------
+   MAIN COMPONENT
+----------------------------------------------------- */
+function DebtTable({ data }) {
   const { sharedData, setSharedData, updateNote } = useSharedDataContext();
-  const [tabsOrientation, setTabsOrientation] = useState("horizontal");
   const [tabValue, setTabValue] = useState(0);
-  const handleSetTabValue = (event, newValue) => setTabValue(newValue);
 
-  // transformDebtData should return an array of rows (debtTableData)
-  const { debtTableData } = useMemo(() => {
-    return transformDebtData(data?.data);
-  }, [data]);
+  /* =====================================================
+     ACCOUNTS (EDITABLE)
+  ===================================================== */
 
-  // initialize with sharedData saved rows if available, else use transformed data
-  const initialRowData = sharedData?.debtTableData?.rowData?.length
-    ? sharedData.debtTableData.rowData
-    : debtTableData ?? [];
+  const [accountsRowData, setAccountsRowData] = useState([]);
 
-  // Row Data: The data to be displayed.
-  const [rowData, setRowData] = useState(initialRowData);
-
-  // Column Definitions: Defines & controls grid columns.
-  const [colDefs, setColDefs] = useState([
-    {
-      field: "name",
-      headerName: "Assets",
-      cellClassRules: {
-        "bold-total": (params) => params.node.rowPinned === "bottom",
+  /* ===================== COLUMN DEFINITIONS ===================== */
+  const accountsColDefs = useMemo(
+    () => [
+      {
+        field: "name",
+        headerName: "Name",
+        editable: true,
       },
-    },
-    {
-      field: "balance",
-      headerName: "Balance",
-      editable: true,
-      cellClass: "currency-cell",
-      cellClassRules: {
-        "bold-total": (params) => params.node.rowPinned === "bottom",
+      {
+        field: "type",
+        headerName: "Type",
+        editable: false,
+        hide: true, //  hidden but still exists in row data
       },
-    },
-  ]);
+      {
+        field: "category",
+        headerName: "Type",
+        editable: true,
+        cellEditor: "agSelectCellEditor",
+        cellEditorParams: {
+          values: [...ASSET_TYPES, ...DEBT_TYPES],
+        },
 
+      },
+
+      {
+        field: "balance",
+        headerName: "Balance",
+        editable: true,
+        valueFormatter: (params) =>
+          currencyFormatter(parseAmount(params.value), "$"),
+        cellStyle: { textAlign: "right" },
+      },
+    ],
+    []
+  );
+
+  /* ===================== INITIALIZE DATA ===================== */
   useEffect(() => {
-    // Filter columns dynamically based on rowData fields
-    const filteredColDefs = colDefs.filter((col) =>
-      rowData?.some((row) => row.hasOwnProperty(col.field))
-    );
-    setColDefs(filteredColDefs);
-    // we intentionally do not include colDefs in dependency to avoid loop
-    // the filtered colDefs will update when rowData changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowData]);
+    if (sharedData?.accountsTable?.rowData?.length) {
+      setAccountsRowData(sharedData.accountsTable.rowData);
+      return;
+    }
 
-  const handleNoteChange = (value) => {
-    updateNote("income", value);
-  };
+    if (data?.data?.length) {
+      const transformed = transformAccountsData(data.data);
 
-  // Save grid state callback (if you need to capture AG Grid state object)
-  const onStateUpdated = useCallback(
-    (params) => {
-      setSharedData((prev) => ({
-        ...prev,
-        debtTableData: {
-          state: params.state,
-          colDefs: colDefs,
-          rowData: rowData,
+      setAccountsRowData(transformed);
+
+      setSharedData((s) => ({
+        ...s,
+        accountsTable: {
+          rowData: transformed,
+          colDefs: accountsColDefs,
         },
       }));
-    },
-    [colDefs, rowData, setSharedData]
-  );
+    }
+  }, [data, accountsColDefs, setSharedData, sharedData]);
 
-  // Auto-generates a pinned bottom row with totals for numeric columns
-  const generateTotalsRow = useCallback((rowDataArg, colDefsArg) => {
-    const totalsRow = {};
 
-    colDefsArg.forEach((col) => {
-      const field = col.field;
 
-      const isNumeric =
-        rowDataArg.some((row) => {
-          const value = parseFloat(String(row[field] ?? "").replace(/[^0-9.-]/g, ""));
-          return !isNaN(value);
-        });
+  const handleAddAccount = () => {
+    const newRow = {
+      name: "",
+      type: "Asset", //  default
+      category: "",
+      balance: "",
+    };
 
-      if (isNumeric) {
-        const sum = rowDataArg.reduce((sumAcc, row) => {
-          const val = parseFloat(String(row[field] ?? "").replace(/[^0-9.-]/g, ""));
-          return sumAcc + (isNaN(val) ? 0 : val);
-        }, 0);
+    setAccountsRowData((prev) => {
+      const updated = [...prev, newRow];
 
-        totalsRow[field] = currencyFormatter(sum, "$");
-      } else {
-        totalsRow[field] = field === "account" || field === "name" ? "Total" : "";
-      }
+      setSharedData((s) => ({
+        ...s,
+        accountsTable: {
+          rowData: updated,
+          colDefs: accountsColDefs,
+        },
+      }));
+
+      return updated;
     });
+  };
 
-    return [totalsRow];
+
+  const handleAccountsChange = useCallback((params) => {
+    const { colDef, data } = params;
+
+    if (colDef.field === "category") {
+      if (DEBT_TYPES.includes(data.category)) {
+        data.type = "Debt";
+      } else if (ASSET_TYPES.includes(data.category)) {
+        data.type = "Asset";
+      }
+    }
+
+    setAccountsRowData((prev) => {
+      const updated = [...prev];
+      updated[params.rowIndex] = { ...data };
+
+      setSharedData((s) => ({
+        ...s,
+        accountsTable: {
+          rowData: updated,
+          colDefs: accountsColDefs,
+        },
+      }));
+
+      return updated;
+    });
   }, []);
 
-  const pinnedBottomRowData = useMemo(() => generateTotalsRow(rowData, colDefs), [rowData, colDefs, generateTotalsRow]);
 
-  // ---------------------------
-  // Auto-save handler for Debt grid
-  // ---------------------------
-  const handleDebtCellChange = useCallback(
-    (params) => {
-      // params.data is the full row after the edit
-      // we update local state (rowData) and persist into sharedData
-      setRowData((prev) => {
-        const updated = [...prev];
-        updated[params.rowIndex] = params.data;
-        // persist into sharedData
-        setSharedData((sPrev) => ({
-          ...sPrev,
-          debtTableData: {
-            ...sPrev.debtTableData,
-            rowData: updated,
-            colDefs: colDefs,
-          },
-        }));
-        return updated;
-      });
-    },
-    [colDefs, setSharedData]
+  /* =====================================================
+     BALANCE SHEET (DERIVED)
+  ===================================================== */
+  const assetRows = useMemo(
+    () => accountsRowData.filter((row) => row.type === "Asset"),
+    [accountsRowData]
   );
 
-  // ---------------------------
-  // RENDER
-  // ---------------------------
+  const debtRows = useMemo(
+    () => accountsRowData.filter((row) => row.type === "Debt"),
+    [accountsRowData]
+  );
+
+  const assetsTotal = useMemo(
+    () => assetRows.reduce((sum, r) => sum + parseAmount(r.balance), 0),
+    [assetRows]
+  );
+
+  const debtsTotal = useMemo(
+    () => debtRows.reduce((sum, r) => sum + parseAmount(r.balance), 0),
+    [debtRows]
+  );
+
+  const netWorth = assetsTotal - debtsTotal;
+
+  const usdFormatter = (params) => {
+    const value = Number(params.value);
+    if (isNaN(value)) return "$0.00";
+
+    return `$${value.toFixed(2)}`;
+  };
+
+
+  /* =====================================================
+     NOTES
+  ===================================================== */
+  const handleNoteChange = (value) => {
+    updateNote("monthlyExpenses", value);
+  };
+
+  /* =====================================================
+     RENDER
+  ===================================================== */
   return (
     <MDBox>
       <AppBar position="static">
-        <Tabs
-          sx={{
-            maxWidth: "unset !important",
-            minWidth: "unset !important",
-            minHeight: "unset !important",
-            width: "100%",
-            alignSelf: "center",
-          }}
-          slotProps={{ indicator: { height: 5 } }}
-          orientation={tabsOrientation}
-          value={tabValue}
-          onChange={handleSetTabValue}
-        >
-          <Tab
-            label="Accounts"
-            icon={
-              <Icon fontSize="small" sx={{ mt: -0.25 }}>
-                home
-              </Icon>
-            }
-          />
-          <Tab
-            label="Balance Sheet"
-            icon={
-              <Icon fontSize="small" sx={{ mt: -0.25 }}>
-                email
-              </Icon>
-            }
-          />
+        <Tabs value={tabValue} onChange={(_, v) => setTabValue(v)}>
+          <Tab icon={<Icon>table_view</Icon>} label="Accounts" />
+          <Tab icon={<Icon>account_balance</Icon>} label="Balance Sheet" />
         </Tabs>
       </AppBar>
 
-      <MDBox display="flex" sx={{ flexDirection: "column" }}>
-        <Grid container>
-          <Grid item xs={12} md={12} lg={12}>
-            <MDBox minHeight={300} p={4}>
-              {tabValue == 0 && (
-                <MDBox>
-                  <MDBox
-                    lineHeight={0}
-                    sx={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}
-                  >
-                    <MDBox>
-                      <MDTypography variant="h5">Accounts</MDTypography>
-                      <MDTypography variant="button" color="text">
-                        Let us know the source of your income. Do you have a spouse?
-                      </MDTypography>
-                    </MDBox>
+      <MDBox p={4}>
+        {/* ===================== ACCOUNTS ===================== */}
+        {tabValue === 0 && (
+          <MDBox mb={6}>
+            <MDBox display="flex" justifyContent="space-between" mb={2}>
+              <MDTypography variant="h5">Accounts</MDTypography>
 
-                    <MDBox pl={1}>
-                      <MDButton color="dark" style={{ backgroundColor: "#454545" }}>
-                        <Icon sx={{ fontWeight: "bold" }}>add</Icon>
-                        &nbsp;&nbsp;Account
-                      </MDButton>
-                    </MDBox>
-                  </MDBox>
-                  <MDBox mt={2}>
-                    <MDBox mt={1.625}>
-                      <AccountsTable accounts={data?.data} />
-                    </MDBox>
-                  </MDBox>
-                </MDBox>
-              )}
-
-              {tabValue == 1 && (
-                <MDBox mt={-4}>
-                  <MDBox>
-                    <MDBox
-                      lineHeight={0}
-                      sx={{
-                        display: "flex",
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <MDBox mb={4} mt={4}>
-                        <MDTypography variant="h5">Debt</MDTypography>
-                        <MDTypography variant="button" color="text">
-                          Lets discuss your debt.
-                        </MDTypography>
-                      </MDBox>
-                    </MDBox>
-                    <div className={"ag-theme-material"} style={{ width: "100%", height: 500 }}>
-                      <AgGridReact
-                        pinnedBottomRowData={pinnedBottomRowData}
-                        gridOptions={{
-                          defaultColDef: { flex: 1 },
-                          editType: "fullRow",
-                        }}
-                        rowData={rowData}
-                        columnDefs={colDefs}
-                        onCellValueChanged={handleDebtCellChange}
-                        onStateUpdated={onStateUpdated}
-                      />
-                    </div>
-                  </MDBox>
-                </MDBox>
-              )}
-              <Divider sx={{ marginY: 4 }} />
-              <MDBox>
-                <MDTypography variant="h6">Notes</MDTypography>
-                <MDTypography variant="button" color="text">
-                  Add any additional notes about your Savings/Debt here.
-                </MDTypography>
-                <MDBox mt={2}>
-                  <MDEditor value={sharedData.notes.monthlyExpenses || ""} onChange={handleNoteChange} />
-                </MDBox>
-              </MDBox>
+              <MDButton color="dark" onClick={handleAddAccount}>
+                <Icon>add</Icon>&nbsp;Add Account
+              </MDButton>
             </MDBox>
-          </Grid>
-        </Grid>
+
+            <div className="ag-theme-material" style={{ height: 400 }}>
+              <AgGridReact
+                rowData={accountsRowData}
+                columnDefs={accountsColDefs}
+                defaultColDef={{ flex: 1, resizable: true }}
+                editType="fullRow"
+                onCellValueChanged={handleAccountsChange}
+              />
+            </div>
+          </MDBox>
+        )}
+
+        {/* ===================== BALANCE SHEET ===================== */}
+        {tabValue === 1 && (
+          <MDBox>
+            {/* NET WORTH */}
+            <MDBox mb={4}>
+              <table width="100%">
+                <tbody>
+                  <tr style={{ fontWeight: "bold", fontSize: "18px" }}>
+                    <td>Net Worth</td>
+                    <td align="right">
+                      {currencyFormatter(netWorth, "$")}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </MDBox>
+
+            {/* ASSETS GRID */}
+            <MDBox mb={6}>
+              <MDTypography variant="h5">Assets</MDTypography>
+              <MDTypography variant="button" color="text">
+                Lets discuss your assets.
+              </MDTypography>
+              <div className="ag-theme-material" style={{ height: 400 }}>
+                <AgGridReact
+                  rowData={assetRows}
+                  defaultColDef={{
+                    flex: 1,
+                    resizable: true,
+                  }}
+                  columnDefs={[
+                    {
+                      field: "category", headerName: "Asset",
+                      cellStyle: (params) => ({
+                        color: params.node.rowPinned ? "black" : "red",
+                        fontWeight: params.node.rowPinned ? "bold" : "normal",
+                      }),
+                    },
+                    {
+                      field: "balance",
+                      headerName: "Balance",
+                      valueFormatter: usdFormatter,
+                      cellStyle: (params) => ({
+                        textAlign: "right",
+                        color: params.node.rowPinned ? "red" : "red",
+                        fontWeight: params.node.rowPinned ? "bold" : "normal",
+                      }),
+                    },
+                  ]}
+                  pinnedTopRowData={[
+                    {
+                      category: "Total Assets", balance: assetsTotal,
+                    },
+                  ]}
+                  getRowStyle={(params) =>
+                    params.node.rowPinned
+                      ? { fontWeight: "bold", background: "#f5f7fa" }
+                      : null
+                  }
+                />
+              </div>
+            </MDBox>
+
+            {/* DEBTS GRID */}
+            <MDBox>
+              <MDTypography variant="h5">Debts</MDTypography>
+              <MDTypography variant="button" color="text">
+                Lets discuss your debt.
+              </MDTypography>
+              <div className="ag-theme-material" style={{ height: 400 }}>
+                <AgGridReact
+                  rowData={debtRows}
+                  defaultColDef={{
+                    flex: 1,
+                    resizable: true,
+                  }}
+                  columnDefs={[
+                    {
+                      field: "category", headerName: "Debt",
+                      cellStyle: (params) => ({
+                        color: params.node.rowPinned ? "black" : "red",
+                        fontWeight: params.node.rowPinned ? "bold" : "normal",
+                      }),
+                    },
+                    {
+                      field: "balance",
+                      headerName: "Balance",
+                      valueFormatter: usdFormatter,
+                      cellStyle: (params) => ({
+                        textAlign: "right",
+                        color: params.node.rowPinned ? "red" : "red",
+                        fontWeight: params.node.rowPinned ? "bold" : "normal",
+                      }),
+                    },
+                  ]}
+                  pinnedTopRowData={[
+                    {
+                      category: "Total Debts", balance: debtsTotal,
+                      cellStyle: { color: "black" },
+                    },
+                  ]}
+                  getRowStyle={(params) =>
+                    params.node.rowPinned
+                      ? { fontWeight: "bold", background: "#f5f7fa" }
+                      : null
+                  }
+                />
+
+              </div>
+            </MDBox>
+          </MDBox>
+        )}
+
+
+        <Divider sx={{ my: 4 }} />
+
+        {/* ===================== NOTES ===================== */}
+        <MDBox>
+          <MDTypography variant="h6">Notes</MDTypography>
+          <MDTypography variant="button" color="text">
+            Add any additional notes about your Savings / Debts
+          </MDTypography>
+
+          <MDBox mt={2}>
+            <MDEditor
+              value={sharedData?.notes?.monthlyExpenses || ""}
+              onChange={handleNoteChange}
+            />
+          </MDBox>
+        </MDBox>
       </MDBox>
     </MDBox>
   );
 }
 
-/**
- * AccountsTable (Savings) — same pattern: update local state + save to sharedData
- */
-function AccountsTable({ accounts }) {
-  const { sharedData, setSharedData } = useSharedDataContext();
-
-  const { savingsTableData } = useMemo(() => {
-    return transFormSavingsData(accounts);
-  }, [accounts]);
-
-  // initialize with saved sharedData if present
-  const initialRowData = sharedData?.savingsTableData?.rowData?.length
-    ? sharedData.savingsTableData.rowData
-    : savingsTableData || [];
-
-  const [rowData, setRowData] = useState(initialRowData);
-
-  const [colDefs, setColDefs] = useState([
-    {
-      field: "account",
-      headerName: "Account Name",
-      headerClass: "header-gray",
-      cellClassRules: {
-        "bold-total": (params) => params.node.rowPinned === "bottom",
-      },
-    },
-    {
-      field: "balance",
-      headerName: "Balance",
-      editable: true,
-      cellClass: "currency-cell",
-      cellClassRules: {
-        "bold-total": (params) => params.node.rowPinned === "bottom",
-      },
-    },
-  ]);
-
-  useEffect(() => {
-    const filteredColDefs = colDefs.filter((col) =>
-      rowData?.some((row) => row.hasOwnProperty(col.field))
-    );
-    setColDefs(filteredColDefs);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowData]);
-
-  const generateTotalsRow = (rowDataArg, colDefsArg) => {
-    const totalsRow = {};
-
-    colDefsArg.forEach((col) => {
-      const field = col.field;
-
-      const isNumeric =
-        rowDataArg.some((row) => {
-          const value = parseFloat(String(row[field] ?? "").replace(/[^0-9.-]/g, ""));
-          return !isNaN(value);
-        });
-
-      if (isNumeric) {
-        const sum = rowDataArg.reduce((sumAcc, row) => {
-          const val = parseFloat(String(row[field] ?? "").replace(/[^0-9.-]/g, ""));
-          return sumAcc + (isNaN(val) ? 0 : val);
-        }, 0);
-
-        totalsRow[field] = currencyFormatter(sum, "$");
-      } else {
-        totalsRow[field] = field === "account" || field === "name" ? "Total" : "";
-      }
-    });
-
-    return [totalsRow];
-  };
-
-  const pinnedBottomRowData = useMemo(() => generateTotalsRow(rowData, colDefs), [rowData, colDefs]);
-
-  // Auto-save handler for Accounts (savings) grid
-  const handleSavingsCellChange = useCallback(
-    (params) => {
-      setRowData((prev) => {
-        const updated = [...prev];
-        updated[params.rowIndex] = params.data;
-
-        // persist to sharedData
-        setSharedData((sPrev) => ({
-          ...sPrev,
-          savingsTableData: {
-            ...sPrev.savingsTableData,
-            rowData: updated,
-            colDefs: colDefs,
-          },
-        }));
-
-        return updated;
-      });
-    },
-    [colDefs, setSharedData]
-  );
-
-  return (
-    <div className={"ag-theme-material"} style={{ width: "100%", height: 500 }}>
-      <AgGridReact
-        pinnedBottomRowData={pinnedBottomRowData}
-        gridOptions={{
-          defaultColDef: { flex: 1 },
-          editType: "fullRow",
-        }}
-        rowData={rowData}
-        columnDefs={colDefs}
-        onCellValueChanged={handleSavingsCellChange}
-      />
-    </div>
-  );
-}
-
-const removeDollarSymbol = (value) => {
-  if (typeof value === "string") {
-    return value.replace("$", "").trim();
-  }
-  return value;
-};
-
-export default DebtTable;
-
 DebtTable.propTypes = {
   data: PropTypes.object,
 };
 
-AccountsTable.propTypes = {
-  accounts: PropTypes.array,
-};
+
+
+export default DebtTable;
